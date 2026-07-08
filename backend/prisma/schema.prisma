@@ -1,0 +1,418 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+model User {
+  id             String          @id @default(uuid())
+  email          String          @unique
+  password       String
+  firstName      String
+  lastName       String
+  role           Role            @default(STUDENT)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  refreshTokens  RefreshToken[]
+  studentProfile StudentProfile?
+  notes          Note[]
+  pyqs           PYQ[]
+  studyMaterials StudyMaterial[]
+  announcements  Announcement[]
+  aiLogs         AILog[]
+  notifications  Notification[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("refresh_tokens")
+}
+
+model StudentProfile {
+  id              String         @id @default(uuid())
+  userId          String         @unique
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rollNumber      String         @unique
+  dateOfBirth     DateTime?
+  photoUrl        String?
+  department      String?
+  phoneNumber     String?
+  address         String?
+  batch           String?
+  bio             String?
+  university      String?
+  section         String?
+  enrollments     Enrollment[]
+  attendance      Attendance[]
+  goals           AcademicGoal[]
+  bookmarkedNotes NoteBookmark[]
+  likedNotes      NoteLike[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@map("student_profiles")
+}
+
+model Semester {
+  id               String           @id @default(uuid())
+  name             String
+  startDate        DateTime
+  endDate          DateTime
+  enrollments      Enrollment[]
+  subjects         Subject[]
+  notes            Note[]
+  pyqs             PYQ[]
+  studyMaterials   StudyMaterial[]
+  timetableEntries TimetableEntry[]
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@map("semesters")
+}
+
+model Subject {
+  id               String           @id @default(uuid())
+  code             String           @unique
+  name             String
+  description      String?
+  credits          Int
+  department       String?
+  semesterId       String
+  semester         Semester         @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+  enrollments      Enrollment[]
+  attendance       Attendance[]
+  notes            Note[]
+  pyqs             PYQ[]
+  studyMaterials   StudyMaterial[]
+  timetableEntries TimetableEntry[]
+  exams            Exam[]
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([semesterId])
+  @@map("subjects")
+}
+
+enum EnrollmentStatus {
+  ENROLLED
+  COMPLETED
+  WITHDRAWN
+  FAILED
+}
+
+model Enrollment {
+  id             String           @id @default(uuid())
+  studentId      String
+  student        StudentProfile   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subjectId      String
+  subject        Subject          @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  semesterId     String
+  semester       Semester         @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+  enrollmentDate DateTime         @default(now())
+  grade          String?
+  status         EnrollmentStatus @default(ENROLLED)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@unique([studentId, subjectId, semesterId])
+  @@index([studentId])
+  @@index([subjectId])
+  @@index([semesterId])
+  @@map("enrollments")
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+model Attendance {
+  id        String           @id @default(uuid())
+  studentId String
+  student   StudentProfile   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subjectId String
+  subject   Subject          @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  date      DateTime
+  status    AttendanceStatus
+  remarks   String?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([studentId, subjectId, date])
+  @@index([studentId])
+  @@index([subjectId])
+  @@index([date])
+  @@map("attendance")
+}
+
+enum GoalStatus {
+  PENDING
+  IN_PROGRESS
+  ACHIEVED
+  FAILED
+}
+
+model AcademicGoal {
+  id                  String         @id @default(uuid())
+  studentId           String
+  student             StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  title               String
+  description         String?
+  targetDate          DateTime?
+  status              GoalStatus     @default(PENDING)
+  targetGpa           Float?
+  dreamCompany        String?
+  placementYear       Int?
+  preferredStudyHours Float?
+  weakSubjects        String[]
+  strongSubjects      String[]
+  dailyStudyGoal      String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  @@index([studentId])
+  @@map("academic_goals")
+}
+
+model Note {
+  id           String         @id @default(uuid())
+  title        String
+  description  String?
+  subjectId    String
+  subject      Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  semesterId   String
+  semester     Semester       @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+  branch       String?
+  uploadedById String
+  uploadedBy   User           @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  fileUrl      String
+  fileType     String
+  fileSize     Int
+  downloads    Int            @default(0)
+  views        Int            @default(0)
+  likesCount   Int            @default(0)
+  bookmarks    NoteBookmark[]
+  likes        NoteLike[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([subjectId])
+  @@index([semesterId])
+  @@index([uploadedById])
+  @@map("notes")
+}
+
+model NoteBookmark {
+  id        String         @id @default(uuid())
+  studentId String
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  noteId    String
+  note      Note           @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now())
+
+  @@unique([studentId, noteId])
+  @@index([studentId])
+  @@index([noteId])
+  @@map("note_bookmarks")
+}
+
+model NoteLike {
+  id        String         @id @default(uuid())
+  studentId String
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  noteId    String
+  note      Note           @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now())
+
+  @@unique([studentId, noteId])
+  @@index([studentId])
+  @@index([noteId])
+  @@map("note_likes")
+}
+
+enum ExamType {
+  MID_SEM
+  END_SEM
+  QUIZ
+  BACKLOG
+  OTHER
+}
+
+model PYQ {
+  id           String   @id @default(uuid())
+  title        String
+  subjectId    String
+  subject      Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  semesterId   String
+  semester     Semester @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+  year         Int
+  examType     ExamType @default(END_SEM)
+  fileUrl      String
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  downloads    Int      @default(0)
+  views        Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([subjectId])
+  @@index([semesterId])
+  @@index([uploadedById])
+  @@map("pyqs")
+}
+
+enum StudyMaterialCategory {
+  REFERENCE_BOOK
+  TEXTBOOK
+  LAB_MANUAL
+  CHEAT_SHEET
+  IMPORTANT_QUESTIONS
+  CODE_REFERENCE
+  VIDEO_TUTORIALS
+  PRACTICAL_FILE
+  PPT
+  PDF
+  BOOK
+  ASSIGNMENT
+  TUTORIAL
+}
+
+model StudyMaterial {
+  id           String                @id @default(uuid())
+  title        String
+  description  String?
+  category     StudyMaterialCategory
+  subjectId    String
+  subject      Subject               @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  semesterId   String
+  semester     Semester              @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+  fileUrl      String
+  fileSize     Int
+  uploadedById String
+  uploadedBy   User                  @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  downloads    Int                   @default(0)
+  views        Int                   @default(0)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  @@index([subjectId])
+  @@index([semesterId])
+  @@index([uploadedById])
+  @@map("study_materials")
+}
+
+enum AnnouncementPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model Announcement {
+  id           String               @id @default(uuid())
+  title        String
+  content      String
+  expiryDate   DateTime?
+  priority     AnnouncementPriority @default(MEDIUM)
+  category     String               @default("GENERAL")
+  uploadedById String
+  uploadedBy   User                 @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  @@index([uploadedById])
+  @@map("announcements")
+}
+
+enum DayOfWeek {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+model TimetableEntry {
+  id          String    @id @default(uuid())
+  semesterId  String
+  semester    Semester  @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+  subjectId   String
+  subject     Subject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  dayOfWeek   DayOfWeek
+  timeSlot    String
+  classroom   String
+  facultyName String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([semesterId])
+  @@index([subjectId])
+  @@map("timetable_entries")
+}
+
+model AILog {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  feature          String
+  provider         String
+  modelName        String
+  promptTokens     Int?
+  completionTokens Int?
+  totalTokens      Int?
+  latencyMs        Int
+  createdAt        DateTime @default(now())
+
+  @@index([userId])
+  @@map("ai_logs")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   @default("GENERAL")
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("notifications")
+}
+
+model Exam {
+  id        String   @id @default(uuid())
+  subjectId String
+  subject   Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  date      DateTime
+  type      String   @default("Midterm")
+  priority  String   @default("MEDIUM")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([subjectId])
+  @@map("exams")
+}
